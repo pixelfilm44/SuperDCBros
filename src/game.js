@@ -18,6 +18,8 @@ window.SuperDC = window.SuperDC || {};
   const BASE_RUN_SPEED = 154;
   const BASE_JUMP_VEL = -364;
   const RUN_JUMP_BONUS = -36;
+  const SUPERMAN_FLIGHT_SECONDS = 3.5; // 7.0s with Flower 2× Superpower
+  const SUPERMAN_RECHARGE_SECONDS = 4.0; // Mandatory recharge wait after exhausting flight
 
   const T = window.SuperDC.TILE;
   const Levels = window.SuperDC.Levels;
@@ -311,6 +313,7 @@ window.SuperDC = window.SuperDC || {};
       player.lassoTimer = 0;
       player.heatTimer = 0;
       player.glideEnergy = 1.0;
+      player.flightCooldown = 0;
       player.flying = false;
       player.crouching = false;
       const oldBottom = player.y + player.h;
@@ -413,6 +416,7 @@ window.SuperDC = window.SuperDC || {};
       runFrame: 0,
       doubleJumpUsed: false,
       glideEnergy: 1.0,
+      flightCooldown: 0,
       gliding: false,
       flying: false,
       crouching: false,
@@ -2030,8 +2034,16 @@ window.SuperDC = window.SuperDC || {};
         damageBoss(is2x ? 2 : 1);
       }
     } else if (player.flying && reelMode && player.heroId === "superman") {
-      // Reel Parody Mode: Free 360° Superman Flight! (2× turbo speed with Flower!)
+      // Reel Parody Mode: Free 360° Superman Flight with finite flight timer! (2× with Flower!)
       const is2x = player.power >= 2;
+      const maxFlightSec = is2x ? SUPERMAN_FLIGHT_SECONDS * 2 : SUPERMAN_FLIGHT_SECONDS;
+      player.glideEnergy = Math.max(0, player.glideEnergy - dt / maxFlightSec);
+      if (player.glideEnergy <= 0) {
+        player.flying = false;
+        player.flightCooldown = SUPERMAN_RECHARGE_SECONDS;
+        spawnDust(player.x + player.w / 2, player.y + player.h, 6);
+        showToast("FLIGHT RECHARGING (4s)!");
+      }
       const fSpdX = is2x ? (inp.action ? 280 : 215) : (inp.action ? 215 : 165);
       const fSpdY = is2x ? (inp.action ? 210 : 160) : (inp.action ? 155 : 120);
       if (inp.left && !inp.right) { player.vx = -fSpdX; player.facing = -1; }
@@ -2085,10 +2097,22 @@ window.SuperDC = window.SuperDC || {};
       }
     }
 
+    if (player.flightCooldown > 0) {
+      player.flightCooldown = Math.max(0, player.flightCooldown - dt);
+      player.glideEnergy = 1 - player.flightCooldown / SUPERMAN_RECHARGE_SECONDS;
+      if (player.flightCooldown <= 0) {
+        player.glideEnergy = 1.0;
+        spawnBurst(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 8);
+        addScore(0, player.x + player.w / 2, player.y - 8, "FLIGHT READY!");
+      }
+    }
+
     if (player.onGround) {
       player.coyote = 0.095;
       player.doubleJumpUsed = false;
-      player.glideEnergy = Math.min(1.0, player.glideEnergy + dt * 2.5);
+      if (player.flightCooldown <= 0) {
+        player.glideEnergy = Math.min(1.0, player.glideEnergy + dt / SUPERMAN_RECHARGE_SECONDS);
+      }
       player.gliding = false;
       player.flying = false;
     } else {
@@ -2108,8 +2132,8 @@ window.SuperDC = window.SuperDC || {};
       player.scaleY = 1.18;
       spawnDust(player.x + player.w / 2, player.y + player.h, 5);
       Audio.playSfx(player.power > 0 ? "superJump" : "jump");
-    } else if (inp.jumpPressed && !player.onGround && reelMode && player.heroId === "superman" && !player.flying) {
-      // Reel Parody Mode: Superman Free Flight activation!
+    } else if (inp.jumpPressed && !player.onGround && reelMode && player.heroId === "superman" && !player.flying && player.flightCooldown <= 0 && player.glideEnergy > 0.08) {
+      // Reel Parody Mode: Superman Free Flight activation (requires flight energy)!
       player.flying = true;
       player.vy = -80;
       Audio.playSfx("dash");
@@ -2126,12 +2150,17 @@ window.SuperDC = window.SuperDC || {};
 
     // Superman Cape Glide (Classic mode or before pressing Jump again)
     player.gliding = false;
-    if (hero.glide && !player.flying && !player.onGround && inp.jump && player.vy > 0 && player.glideEnergy > 0) {
+    if (hero.glide && !player.flying && !player.onGround && inp.jump && player.vy > 0 && player.flightCooldown <= 0 && player.glideEnergy > 0.08) {
       if (reelMode) {
         player.flying = true;
       } else {
         player.gliding = true;
         player.glideEnergy = Math.max(0, player.glideEnergy - dt * (player.power >= 2 ? 0.32 : 0.65));
+        if (player.glideEnergy <= 0) {
+          player.gliding = false;
+          player.flightCooldown = SUPERMAN_RECHARGE_SECONDS;
+          showToast("FLIGHT RECHARGING (4s)!");
+        }
         player.vy = Math.min(player.vy, 48);
       }
     }
@@ -3424,14 +3453,41 @@ window.SuperDC = window.SuperDC || {};
     Sprites.drawHero(ctx, player, animTime);
     ctx.restore();
 
-    // Superman glide energy bar
-    if (player.heroId === "superman" && player.glideEnergy < 0.99 && !player.onGround) {
-      const bx = player.x - cameraX - 2;
-      const by = player.y - 10;
-      ctx.fillStyle = "rgba(0,0,0,0.75)";
-      ctx.fillRect(bx, by, 16, 3);
-      ctx.fillStyle = "#ef4444";
-      ctx.fillRect(bx + 1, by + 1, 14 * player.glideEnergy, 1);
+    // Superman flight / glide timer bar + 4s recharge countdown
+    if (player.heroId === "superman" && (player.flying || player.gliding || player.flightCooldown > 0 || player.glideEnergy < 0.99)) {
+      const recharging = player.flightCooldown > 0;
+      const maxSec = player.power >= 2 ? SUPERMAN_FLIGHT_SECONDS * 2 : SUPERMAN_FLIGHT_SECONDS;
+      const secsLeft = recharging ? player.flightCooldown : Math.max(0, player.glideEnergy * maxSec);
+      const bw = recharging ? 30 : 24;
+      const bx = player.x + player.w / 2 - cameraX - bw / 2;
+      const by = player.y - 11;
+      const ratio = clamp(player.glideEnergy, 0, 1);
+      const barCol = recharging
+        ? "#f59e0b"
+        : ratio > 0.4 ? "#38bdf8" : ratio > 0.2 ? "#fbbf24" : (Math.floor(animTime * 14) % 2 === 0 ? "#ef4444" : "#fef08a");
+
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 11, 20, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 4, 2);
+      ctx.fill();
+      ctx.fillStyle = barCol;
+      ctx.beginPath();
+      ctx.roundRect(bx + 0.75, by + 0.75, Math.max(0, (bw - 1.5) * ratio), 2.5, 1.2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+
+      ctx.font = "800 6px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#0b0f1c";
+      const label = recharging ? ("CHG " + secsLeft.toFixed(1) + "s") : (secsLeft.toFixed(1) + "s");
+      ctx.strokeText(label, bx + bw / 2, by - 2);
+      ctx.fillStyle = recharging ? "#fde68a" : (ratio > 0.2 ? "#f8fbff" : "#fecaca");
+      ctx.fillText(label, bx + bw / 2, by - 2);
+      ctx.restore();
     }
   }
 
