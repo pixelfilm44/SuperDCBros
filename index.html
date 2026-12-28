@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b0e17" />
+  <title>Super DC Bros.</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <main id="stage-wrap">
+      <div id="stage">
+        <canvas id="game-canvas" width="1152" height="720" aria-label="Super DC Bros game canvas"></canvas>
+
+        <header id="hud" aria-label="Game HUD">
+          <div class="hud-stats">
+            <div class="hud-item hud-hero">
+              <span class="hud-label" id="hud-hero-name">SUPERMAN</span>
+              <span class="hud-value" id="hud-score">000000</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">EMBLEM</span>
+              <span class="hud-value"><span class="coin-dot" aria-hidden="true"></span>×<span id="hud-coins">00</span></span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">WORLD</span>
+              <span class="hud-value" id="hud-world">1-1</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">TIME</span>
+              <span class="hud-value" id="hud-time">400</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">LIVES</span>
+              <span class="hud-value" id="hud-lives">×3</span>
+            </div>
+          </div>
+          <div class="hud-actions">
+            <button type="button" id="btn-pause" class="hud-btn" title="Pause (P / Esc)" aria-label="Pause Game">II</button>
+          </div>
+        </header>
+
+        <!-- Title & Hero Select Overlay -->
+        <section id="title-overlay" class="overlay visible" aria-label="Title and Hero Selection">
+          <div class="title-card">
+            <div class="title-badge">JUSTICE LEAGUE EDITION</div>
+            <h1 class="game-title">SUPER <span>DC</span> BROS.</h1>
+            <p class="title-sub">Choose your hero — swap anytime in-game with <kbd>1</kbd>–<kbd>5</kbd> or <kbd>Tab</kbd></p>
+
+            <div id="hero-grid" class="hero-grid" role="radiogroup" aria-label="Select Hero">
+              <!-- Populated by game.js with live pixel-art previews -->
+            </div>
+
+            <div id="world-picker" class="world-picker" role="radiogroup" aria-label="Select World">
+              <button type="button" class="world-pill selected" data-world="1-1" aria-checked="true">1-1</button>
+              <button type="button" class="world-pill" data-world="1-2" aria-checked="false">1-2</button>
+              <button type="button" class="world-pill" data-world="1-3" aria-checked="false">1-3</button>
+              <button type="button" class="world-pill" data-world="1-4" aria-checked="false">1-4</button>
+            </div>
+
+            <div class="title-cta">
+              <button type="button" id="btn-continue" class="arcade-btn primary hidden">CONTINUE WORLD 1-1</button>
+              <button type="button" id="btn-start" class="arcade-btn primary">PLAY WORLD 1-1</button>
+              <button type="button" id="btn-reel-toggle" class="arcade-btn mode-toggle active" aria-pressed="true">REEL MODE: ON</button>
+            </div>
+
+            <div class="controls-legend">
+              <span><kbd>←</kbd><kbd>→</kbd> Move</span>
+              <span><kbd>A</kbd> / <kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>Z</kbd> Jump</span>
+              <span><kbd>B</kbd> / <kbd>Shift</kbd> / <kbd>X</kbd> Run &amp; Power</span>
+              <span><kbd>↓</kbd> Warp Pipe</span>
+              <span><kbd>1</kbd>–<kbd>5</kbd> / <kbd>Tab</kbd> Swap Hero</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="pause-overlay" class="overlay" aria-label="Paused">
+          <div class="modal-card">
+            <h2 class="modal-title">PAUSED</h2>
+            <p class="modal-sub" id="pause-hero-info">Active Hero: Superman</p>
+            <div class="modal-actions">
+              <button type="button" id="btn-resume" class="arcade-btn primary">RESUME</button>
+              <button type="button" id="btn-pause-swap" class="arcade-btn">SWAP HERO</button>
+              <button type="button" id="btn-reel" class="arcade-btn mode-toggle active" aria-pressed="true">REEL MODE: ON</button>
+              <button type="button" id="btn-mute" class="arcade-btn">SOUND: ON</button>
+              <button type="button" id="btn-touch" class="arcade-btn">TOUCH PAD</button>
+              <button type="button" id="btn-pause-restart" class="arcade-btn">RESTART</button>
+              <button type="button" id="btn-pause-title" class="arcade-btn danger">TITLE</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Stage Clear / Victory Overlay -->
+        <section id="clear-overlay" class="overlay" aria-label="Stage Clear">
+          <div class="modal-card">
+            <div class="title-badge" id="clear-badge">STAGE CLEAR</div>
+            <h2 class="modal-title" id="clear-title">WORLD 1-1 COMPLETE!</h2>
+            <div class="score-summary">
+              <div><span>SCORE</span><strong id="clear-score">000000</strong></div>
+              <div><span>EMBLEMS</span><strong id="clear-coins">00</strong></div>
+              <div><span>TIME BONUS</span><strong id="clear-bonus">0</strong></div>
+            </div>
+            <div class="modal-actions">
+              <button type="button" id="btn-next-stage" class="arcade-btn primary">NEXT WORLD</button>
+              <button type="button" id="btn-clear-title" class="arcade-btn">TITLE</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section id="gameover-overlay" class="overlay" aria-label="Game Over">
+          <div class="modal-card">
+            <h2 class="modal-title danger-text">GAME OVER</h2>
+            <div class="score-summary">
+              <div><span>FINAL SCORE</span><strong id="over-score">000000</strong></div>
+              <div><span>WORLD</span><strong id="over-world">1-1</strong></div>
+            </div>
+            <div class="modal-actions">
+              <button type="button" id="btn-retry" class="arcade-btn primary">TRY AGAIN</button>
+              <button type="button" id="btn-over-title" class="arcade-btn">HERO SELECT</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quick Hero Toast -->
+        <div id="hero-toast" aria-live="polite"></div>
+      </div>
+    </main>
+
+    <!-- Responsive Touch Controls -->
+    <div id="touch-controls" aria-label="Touch Controls">
+      <div class="dpad" id="dpad" role="group" aria-label="Directional Pad">
+        <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Left">◀</button>
+        <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Right">▶</button>
+        <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Down">▼</button>
+        <div class="dpad-center" aria-hidden="true"></div>
+      </div>
+
+      <div class="action-cluster">
+        <button type="button" class="touch-pill" id="touch-swap" aria-label="Switch Hero">SWAP</button>
+        <div class="action-pad" role="group" aria-label="Action Buttons">
+          <button type="button" class="action-btn btn-b" id="touch-b" data-action="action" aria-label="Run and Special Power">
+            <span>B</span>
+            <small>POWER</small>
+          </button>
+          <button type="button" class="action-btn btn-a" id="touch-a" data-action="jump" aria-label="Jump">
+            <span>A</span>
+            <small>JUMP</small>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/audio.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/levels.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
