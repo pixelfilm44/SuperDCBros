@@ -1534,48 +1534,107 @@ window.SuperDC = window.SuperDC || {};
     ctx.restore();
   }
 
-  function drawSmashedCastleRubble(ctx, doorX) {
+  function drawSmashedCastleRubble(ctx, doorX, animTime) {
     ctx.save();
-    // Broken jagged left & right wall silhouettes
-    ctx.fillStyle = "#475569";
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 0.9;
+    const t = animTime || 0;
+
+    // Subtle rising crater smoke wisps
+    for (let i = 0; i < 5; i++) {
+      const p = ((t * 0.45 + i * 0.21) % 1);
+      const sx = doorX - 10 + i * 9 + Math.sin(t * 2 + i) * 3;
+      const sy = 202 - p * 44;
+      const sr = 6 + p * 12;
+      ctx.fillStyle = "rgba(100,116,139," + ((1 - p) * 0.28).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Left shattered limestone outer wall ruin
+    const leftWall = ctx.createLinearGradient(doorX - 32, 160, doorX - 8, 208);
+    leftWall.addColorStop(0, "#94a3b8");
+    leftWall.addColorStop(0.55, "#64748b");
+    leftWall.addColorStop(1, "#334155");
+    ctx.fillStyle = leftWall;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(doorX - 32, 208);
-    ctx.lineTo(doorX - 32, 160);
-    ctx.lineTo(doorX - 24, 168);
-    ctx.lineTo(doorX - 18, 178);
-    ctx.lineTo(doorX - 12, 196);
-    ctx.lineTo(doorX - 10, 208);
+    ctx.lineTo(doorX - 32, 152);
+    ctx.lineTo(doorX - 24, 156);
+    ctx.lineTo(doorX - 22, 166);
+    ctx.lineTo(doorX - 14, 170);
+    ctx.lineTo(doorX - 12, 184);
+    ctx.lineTo(doorX - 6, 192);
+    ctx.lineTo(doorX - 8, 208);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
+    // Right shattered limestone outer wall ruin
+    const rightWall = ctx.createLinearGradient(doorX + 20, 160, doorX + 48, 208);
+    rightWall.addColorStop(0, "#64748b");
+    rightWall.addColorStop(0.55, "#475569");
+    rightWall.addColorStop(1, "#1e293b");
+    ctx.fillStyle = rightWall;
     ctx.beginPath();
     ctx.moveTo(doorX + 48, 208);
-    ctx.lineTo(doorX + 48, 160);
-    ctx.lineTo(doorX + 38, 166);
-    ctx.lineTo(doorX + 30, 182);
-    ctx.lineTo(doorX + 26, 196);
-    ctx.lineTo(doorX + 24, 208);
+    ctx.lineTo(doorX + 48, 150);
+    ctx.lineTo(doorX + 39, 158);
+    ctx.lineTo(doorX + 36, 168);
+    ctx.lineTo(doorX + 27, 174);
+    ctx.lineTo(doorX + 26, 188);
+    ctx.lineTo(doorX + 20, 196);
+    ctx.lineTo(doorX + 22, 208);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Smoking piles of crushed bricks & shattered golden dome pieces
-    const chunks = [
-      { x: -12, y: 204, r: 5, c: "#64748b" },
-      { x: -2, y: 205, r: 6, c: "#94a3b8" },
-      { x: 10, y: 203, r: 5.5, c: "#64748b" },
-      { x: 20, y: 205, r: 4.5, c: "#f59e0b" },
-      { x: 3, y: 200, r: 3.8, c: "#fde047" },
-      { x: 28, y: 205, r: 4, c: "#475569" }
+    // Exposed mortar cracks on remaining wall ruins
+    ctx.strokeStyle = "rgba(15,23,42,0.7)";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(doorX - 28, 166); ctx.lineTo(doorX - 20, 176); ctx.lineTo(doorX - 24, 186);
+    ctx.moveTo(doorX + 42, 164); ctx.lineTo(doorX + 34, 174); ctx.lineTo(doorX + 38, 188);
+    ctx.stroke();
+
+    // Cracked tilted half of the golden dome embedded in the rubble!
+    ctx.save();
+    ctx.translate(doorX + 18, 204);
+    ctx.rotate(0.42);
+    const dg = ctx.createLinearGradient(-12, -14, 12, 0);
+    dg.addColorStop(0, "#fef08a");
+    dg.addColorStop(0.55, "#f59e0b");
+    dg.addColorStop(1, "#92400e");
+    ctx.fillStyle = dg;
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, Math.PI, 0.15);
+    ctx.lineTo(4, -3);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-7, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Layered foreground stone rubble mounds
+    const mounds = [
+      { x: -16, y: 205, w: 10, h: 6, c: "#475569" },
+      { x: -6, y: 204, w: 11, h: 7, c: "#94a3b8" },
+      { x: 4, y: 206, w: 12, h: 6, c: "#64748b" },
+      { x: 14, y: 205, w: 9, h: 5, c: "#475569" },
+      { x: 26, y: 205, w: 10, h: 6, c: "#94a3b8" },
+      { x: 0, y: 202, w: 6, h: 4, c: "#f59e0b" }
     ];
-    chunks.forEach(function (ch) {
-      ctx.fillStyle = ch.c;
-      ctx.beginPath();
-      ctx.arc(doorX + ch.x, ch.y, ch.r, 0, Math.PI * 2);
+    mounds.forEach(function (m) {
+      ctx.fillStyle = m.c;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 0.7;
+      roundRectPath(ctx, doorX + m.x - m.w / 2, m.y - m.h / 2, m.w, m.h, 2);
       ctx.fill();
+      ctx.stroke();
     });
     ctx.restore();
   }

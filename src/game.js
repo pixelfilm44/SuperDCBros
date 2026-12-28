@@ -136,6 +136,11 @@ window.SuperDC = window.SuperDC || {};
   let firebars = [];
   let boss = null;
   let bossClearState = null;
+  let lassoFlagAnim = null;
+  let castleSmashState = null;
+  let castleDebris = [];
+  let smokePuffs = [];
+  let impactFlash = 0;
 
   // Ambient floating sunlight / dusk motes
   for (let i = 0; i < 24; i++) {
@@ -314,6 +319,7 @@ window.SuperDC = window.SuperDC || {};
       player.heatTimer = 0;
       player.glideEnergy = 1.0;
       player.flightCooldown = 0;
+      player.hasFlown = false;
       player.flying = false;
       player.crouching = false;
       const oldBottom = player.y + player.h;
@@ -417,6 +423,7 @@ window.SuperDC = window.SuperDC || {};
       doubleJumpUsed: false,
       glideEnergy: 1.0,
       flightCooldown: 0,
+      hasFlown: false,
       gliding: false,
       flying: false,
       crouching: false,
@@ -455,6 +462,11 @@ window.SuperDC = window.SuperDC || {};
     batplaneRescue = null;
     shockwaves = [];
     bossClearState = null;
+    lassoFlagAnim = null;
+    castleSmashState = null;
+    castleDebris = [];
+    smokePuffs = [];
+    impactFlash = 0;
 
     firebars = (level.firebars || []).map(function (fb) {
       return {
@@ -984,47 +996,68 @@ window.SuperDC = window.SuperDC || {};
     showToast("BATPLANE RESCUE!");
   }
 
-  function triggerCastleSmash() {
-    if (castleSmashed || level.castleDoorX <= 0) return;
-    castleSmashed = true;
-    const dx = level.castleDoorX;
-    for (let y = 8; y <= 12; y++) {
-      for (let x = dx - 2; x <= dx + 2; x++) {
-        setTile(x, y, T.EMPTY);
-      }
-    }
-    // Huge rubble explosion!
-    const cx = dx * TILE_SIZE + 8;
-    const cy = 10 * TILE_SIZE + 8;
-    for (let i = 0; i < 28; i++) {
-      const ang = (Math.PI * 2 * i) / 28 + Math.random() * 0.25;
-      const spd = 75 + Math.random() * 145;
-      particles.push({
-        x: cx + (Math.random() - 0.5) * 28,
-        y: cy + (Math.random() - 0.5) * 24,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 90,
-        size: 4 + Math.random() * 3.5,
-        color: i % 5 === 0 ? "#fde047" : i % 2 === 0 ? "#94a3b8" : "#64748b",
-        life: 0.9 + Math.random() * 0.4,
-        maxLife: 1.3,
-        gravity: 520,
-        rot: Math.random() * 4
+  function spawnCastleExplosion(cx, cy, count, includeGold) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * 0.92 + Math.random() * Math.PI * 0.84;
+      const spd = 65 + Math.random() * 190;
+      const isGold = includeGold && i % 4 === 0;
+      castleDebris.push({
+        x: cx + (Math.random() - 0.5) * 26,
+        y: cy + (Math.random() - 0.5) * 20,
+        vx: Math.cos(ang) * spd + (Math.random() < 0.5 ? -35 : 35),
+        vy: Math.sin(ang) * spd - 40 - Math.random() * 80,
+        w: 4 + Math.random() * 5.5,
+        h: 3.5 + Math.random() * 4.5,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 14,
+        color: isGold ? (i % 8 === 0 ? "#fef08a" : "#f59e0b") : (i % 2 === 0 ? "#94a3b8" : "#475569"),
+        life: 2.2 + Math.random() * 0.9,
+        maxLife: 3.1
       });
     }
-    screenShake = 0.35;
-    Audio.playSfx("castleSmash");
-    flagpoleBonus = 5000;
-    addScore(5000, cx, cy - 20, "CASTLE SMASHED!");
-    showToast("CASTLE SMASHED!");
-    player.flying = false;
+    for (let s = 0; s < 8; s++) {
+      smokePuffs.push({
+        x: cx + (Math.random() - 0.5) * 34,
+        y: cy + (Math.random() - 0.5) * 22,
+        vx: (Math.random() - 0.5) * 48,
+        vy: -22 - Math.random() * 38,
+        r: 7 + Math.random() * 6,
+        grow: 18 + Math.random() * 14,
+        life: 1.3 + Math.random() * 0.6,
+        maxLife: 1.9,
+        color: s % 3 === 0 ? "#fef3c7" : "#94a3b8"
+      });
+    }
+  }
+
+  function triggerCastleSmash() {
+    if (castleSmashed || mode === "castleSmash" || level.castleDoorX <= 0) return;
+    const dx = level.castleDoorX;
+    const cx = dx * TILE_SIZE + 8;
+    const cy = 10 * TILE_SIZE + 8;
+    mode = "castleSmash";
     player.vx = 0;
     player.vy = 0;
-    player.x = cx - player.w / 2;
-    player.y = 12 * TILE_SIZE - player.h;
-    mode = "flagpole";
-    castleMarchDone = true;
-    flagpoleTimer = 0;
+    player.flying = false;
+    player.hasFlown = false;
+    player.x = cx - 22;
+    player.y = 9 * TILE_SIZE + 10;
+    player.facing = 1;
+    impactFlash = 0.9;
+    screenShake = 0.72;
+    hitStop = 0.08;
+    Audio.playSfx("castleSmash");
+    shockwaves.push({ x: cx, y: cy, r: 8, maxR: 78, color: "#fef08a" });
+    shockwaves.push({ x: cx, y: cy, r: 4, maxR: 54, color: "#ef4444" });
+    spawnCastleExplosion(cx, cy, 18, false);
+    castleSmashState = {
+      phase: 0, // 0 = punch impact, 1 = progressive collapse, 2 = hero lands in smoking ruins
+      timer: 0,
+      step: 0,
+      dx: dx,
+      cx: cx,
+      cy: cy
+    };
   }
 
   function startCastlePull() {
@@ -1208,6 +1241,32 @@ window.SuperDC = window.SuperDC || {};
         });
       });
     } else if (player.heroId === "wonderwoman") {
+      // Allow Wonder Woman to lasso the golden orb at the top of the flagpole!
+      if (level.flagpoleX > 0 && mode === "playing") {
+        const flagTopX = level.flagpoleX * TILE_SIZE + 8;
+        const flagTopY = 3 * TILE_SIZE + 8;
+        const distX = flagTopX - (player.x + player.w / 2);
+        const maxFlagReach = is2x ? 220 : 175;
+        const facingPole = (player.facing > 0 && distX > 4) || (player.facing < 0 && distX < -4);
+        if (facingPole && Math.abs(distX) <= maxFlagReach) {
+          mode = "lassoFlag";
+          player.vx = 0;
+          player.vy = 0;
+          player.crouching = false;
+          lassoFlagAnim = {
+            phase: 0, // 0 = throw lasso to finial, 1 = zip up to top of pole
+            timer: 0,
+            startX: player.x,
+            startY: player.y,
+            flagTopX: flagTopX,
+            flagTopY: flagTopY
+          };
+          Audio.playSfx("lasso");
+          Audio.playSfx("truthSpin");
+          spawnBurst(flagTopX, flagTopY, "#fde047", 14);
+          return;
+        }
+      }
       player.lassoTimer = is2x ? 0.32 : 0.26;
       Audio.playSfx("lasso");
       const baseReach = reelMode ? 84 : 54;
@@ -1637,6 +1696,30 @@ window.SuperDC = window.SuperDC || {};
       if (m.y > VIEW_H - 36) m.y = 4;
     });
 
+    if (impactFlash > 0) impactFlash = Math.max(0, impactFlash - dt * 3.6);
+    castleDebris.forEach(function (d) {
+      d.life -= dt;
+      d.vy += 580 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.rot += d.vr * dt;
+      if (d.y + d.h / 2 >= 208) {
+        d.y = 208 - d.h / 2;
+        d.vy = -d.vy * 0.38;
+        d.vx *= 0.72;
+        d.vr *= 0.65;
+      }
+    });
+    castleDebris = castleDebris.filter(function (d) { return d.life > 0; });
+    smokePuffs.forEach(function (s) {
+      s.life -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.r += s.grow * dt;
+      s.vx *= 0.96;
+    });
+    smokePuffs = smokePuffs.filter(function (s) { return s.life > 0; });
+
     if (hitStop > 0) {
       hitStop = Math.max(0, hitStop - dt);
       return;
@@ -1820,6 +1903,132 @@ window.SuperDC = window.SuperDC || {};
       }
       updateParticles(dt);
       updateFireworks(dt);
+      updatePopups(dt);
+      updateHud();
+      return;
+    }
+
+    if (mode === "castleSmash" && castleSmashState) {
+      const cs = castleSmashState;
+      cs.timer += dt;
+      shockwaves.forEach(function (sw) { sw.r += 210 * dt; });
+      shockwaves = shockwaves.filter(function (sw) { return sw.r < sw.maxR; });
+
+      if (cs.phase === 0) {
+        // Brief explosive punch moment
+        if (cs.timer >= 0.16) {
+          cs.phase = 1;
+          cs.timer = 0;
+          cs.step = 0;
+        }
+      } else if (cs.phase === 1) {
+        // Progressive staggered collapse from center breach outward + dome!
+        if (cs.step === 0 && cs.timer >= 0) {
+          for (let y = 10; y <= 12; y++) setTile(cs.dx, y, T.EMPTY);
+          spawnCastleExplosion(cs.cx, 11 * TILE_SIZE, 16, false);
+          Audio.playSfx("bridgeCollapse");
+          screenShake = Math.max(screenShake, 0.52);
+          cs.step = 1;
+        } else if (cs.step === 1 && cs.timer >= 0.16) {
+          for (let y = 9; y <= 12; y++) {
+            setTile(cs.dx - 1, y, T.EMPTY);
+            setTile(cs.dx + 1, y, T.EMPTY);
+          }
+          spawnCastleExplosion(cs.cx, 10 * TILE_SIZE, 18, false);
+          Audio.playSfx("bridgeCollapse");
+          screenShake = Math.max(screenShake, 0.48);
+          cs.step = 2;
+        } else if (cs.step === 2 && cs.timer >= 0.34) {
+          for (let y = 8; y <= 12; y++) {
+            setTile(cs.dx - 2, y, T.EMPTY);
+            setTile(cs.dx + 2, y, T.EMPTY);
+          }
+          castleSmashed = true;
+          spawnCastleExplosion(cs.cx, 8.5 * TILE_SIZE, 24, true);
+          Audio.playSfx("castleSmash");
+          screenShake = 0.6;
+          impactFlash = 0.45;
+          cs.step = 3;
+        } else if (cs.step === 3 && cs.timer >= 0.62) {
+          cs.phase = 2;
+          cs.timer = 0;
+          player.x = cs.cx - player.w / 2;
+          player.y = 12 * TILE_SIZE - player.h;
+          flagpoleBonus = 5000;
+          addScore(5000, cs.cx, 130, "CASTLE SMASHED!");
+          showToast("CASTLE SMASHED!");
+          Audio.playSfx("stageClear");
+        }
+      } else {
+        // Heroic landing in smoking ruins + fireworks
+        if (Math.random() < 0.28) {
+          fireworks.push({
+            x: cameraX + 140 + Math.random() * 190,
+            y: 32 + Math.random() * 68,
+            color: ["#fde047", "#ef4444", "#38bdf8", "#4ade80"][Math.floor(Math.random() * 4)],
+            r: 2,
+            maxR: 22 + Math.random() * 18
+          });
+        }
+        if (cs.timer >= 2.0) {
+          castleSmashState = null;
+          finishStageClear();
+        }
+      }
+      updateFireworks(dt);
+      updateParticles(dt);
+      updatePopups(dt);
+      updateHud();
+      return;
+    }
+
+    if (mode === "lassoFlag" && lassoFlagAnim) {
+      const lf = lassoFlagAnim;
+      lf.timer += dt;
+      if (lf.phase === 0) {
+        if (lf.timer >= 0.22) {
+          lf.phase = 1;
+          lf.timer = 0;
+          spawnBurst(lf.flagTopX, lf.flagTopY, "#fef08a", 16);
+        }
+      } else {
+        const p = Math.min(1, lf.timer / 0.42);
+        const eased = p * p * (3 - 2 * p);
+        const targetX = lf.flagTopX - player.w / 2 - 2;
+        const targetY = 3 * TILE_SIZE + 4;
+        player.x = lf.startX + (targetX - lf.startX) * eased;
+        player.y = lf.startY + (targetY - lf.startY) * eased;
+        if (Math.random() < 0.65) {
+          particles.push({
+            x: player.x + player.w / 2,
+            y: player.y + player.h / 2,
+            vx: (Math.random() - 0.5) * 35,
+            vy: (Math.random() - 0.5) * 35,
+            size: 2.4,
+            color: "#fde047",
+            life: 0.28,
+            maxLife: 0.28,
+            gravity: 0,
+            glow: true
+          });
+        }
+        const targetCam = clamp(player.x - VIEW_W * 0.45, 0, Math.max(0, level.width * TILE_SIZE - VIEW_W));
+        cameraX += (targetCam - cameraX) * Math.min(1, dt * 8);
+        if (p >= 1) {
+          lassoFlagAnim = null;
+          mode = "flagpole";
+          player.x = targetX;
+          player.y = targetY;
+          player.vx = 0;
+          player.vy = 0;
+          flagpoleTimer = 0;
+          flagpoleBonus = 5000;
+          addScore(5000, lf.flagTopX, lf.flagTopY, "LASSO GRAB!");
+          showToast("TOP OF THE POLE!");
+          Audio.playSfx("flagpole");
+        }
+      }
+      updateParticles(dt);
       updatePopups(dt);
       updateHud();
       return;
@@ -2035,34 +2244,38 @@ window.SuperDC = window.SuperDC || {};
       }
     } else if (player.flying && reelMode && player.heroId === "superman") {
       // Reel Parody Mode: Free 360° Superman Flight with finite flight timer! (2× with Flower!)
+      player.hasFlown = true;
       const is2x = player.power >= 2;
       const maxFlightSec = is2x ? SUPERMAN_FLIGHT_SECONDS * 2 : SUPERMAN_FLIGHT_SECONDS;
       player.glideEnergy = Math.max(0, player.glideEnergy - dt / maxFlightSec);
       if (player.glideEnergy <= 0) {
         player.flying = false;
+        player.hasFlown = false;
         player.flightCooldown = SUPERMAN_RECHARGE_SECONDS;
+        player.vy = 25;
         spawnDust(player.x + player.w / 2, player.y + player.h, 6);
         showToast("FLIGHT RECHARGING (4s)!");
-      }
-      const fSpdX = is2x ? (inp.action ? 280 : 215) : (inp.action ? 215 : 165);
-      const fSpdY = is2x ? (inp.action ? 210 : 160) : (inp.action ? 155 : 120);
-      if (inp.left && !inp.right) { player.vx = -fSpdX; player.facing = -1; }
-      else if (inp.right && !inp.left) { player.vx = fSpdX; player.facing = 1; }
-      else player.vx *= 0.86;
-      if ((inp.jump || inp.up) && !inp.down) player.vy = -fSpdY;
-      else if (inp.down && !(inp.jump || inp.up)) player.vy = fSpdY;
-      else player.vy = Math.sin(animTime * 6) * 8;
-      // Keep inside sky ceiling
-      if (player.y < 6) { player.y = 6; if (player.vy < 0) player.vy = 0; }
-      if (Math.abs(player.vx) > 130 && Math.random() < 0.35) {
-        afterimages.push({ x: player.x, y: player.y, facing: player.facing, life: 0.14, color: "#60a5fa", heroId: "superman" });
-      }
-      enemies.forEach(function (e) {
-        if (e.state === "dead") return;
-        if (aabb(player.x, player.y, player.w, player.h, e.x, e.y, e.w, e.h)) {
-          defeatEnemy(e, player.facing * 120);
+      } else {
+        const fSpdX = is2x ? (inp.action ? 280 : 215) : (inp.action ? 215 : 165);
+        const fSpdY = is2x ? (inp.action ? 210 : 160) : (inp.action ? 155 : 120);
+        if (inp.left && !inp.right) { player.vx = -fSpdX; player.facing = -1; }
+        else if (inp.right && !inp.left) { player.vx = fSpdX; player.facing = 1; }
+        else player.vx *= 0.86;
+        if ((inp.jump || inp.up) && !inp.down) player.vy = -fSpdY;
+        else if (inp.down && !(inp.jump || inp.up)) player.vy = fSpdY;
+        else player.vy = Math.sin(animTime * 6) * 8;
+        // Keep inside sky ceiling
+        if (player.y < 6) { player.y = 6; if (player.vy < 0) player.vy = 0; }
+        if (Math.abs(player.vx) > 130 && Math.random() < 0.35) {
+          afterimages.push({ x: player.x, y: player.y, facing: player.facing, life: 0.14, color: "#60a5fa", heroId: "superman" });
         }
-      });
+        enemies.forEach(function (e) {
+          if (e.state === "dead") return;
+          if (aabb(player.x, player.y, player.w, player.h, e.x, e.y, e.w, e.h)) {
+            defeatEnemy(e, player.facing * 120);
+          }
+        });
+      }
     } else {
       const flashBoost = (reelMode && player.heroId === "flash" ? 1.24 : 1.0) * (player.heroId === "flash" && player.power >= 2 ? 1.2 : 1.0);
       const maxSpd = (inp.action ? BASE_RUN_SPEED : BASE_WALK_SPEED) * hero.runMult * flashBoost;
@@ -2110,8 +2323,12 @@ window.SuperDC = window.SuperDC || {};
     if (player.onGround) {
       player.coyote = 0.095;
       player.doubleJumpUsed = false;
-      if (player.flightCooldown <= 0) {
-        player.glideEnergy = Math.min(1.0, player.glideEnergy + dt / SUPERMAN_RECHARGE_SECONDS);
+      // Landing after using flight enforces the mandatory 4-second recharge wait!
+      if (player.hasFlown && player.heroId === "superman" && player.flightCooldown <= 0) {
+        player.hasFlown = false;
+        player.glideEnergy = 0;
+        player.flightCooldown = SUPERMAN_RECHARGE_SECONDS;
+        showToast("FLIGHT RECHARGING (4s)!");
       }
       player.gliding = false;
       player.flying = false;
@@ -3124,7 +3341,7 @@ window.SuperDC = window.SuperDC || {};
       ctx.beginPath(); ctx.arc(doorX + 8, 9 * TILE_SIZE + 5, 5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = "#451a03"; ctx.lineWidth = 0.8; ctx.stroke();
     } else if (castleSmashed && level.castleDoorX > 0) {
-      Sprites.drawSmashedCastleRubble(ctx, level.castleDoorX * TILE_SIZE - cameraX);
+      Sprites.drawSmashedCastleRubble(ctx, level.castleDoorX * TILE_SIZE - cameraX, animTime);
     }
 
     // Squashed Green Lantern pipes
@@ -3406,6 +3623,34 @@ window.SuperDC = window.SuperDC || {};
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.beginPath(); ctx.arc(endX, ly, 4.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Wonder Woman Flagpole Lasso Grapple visual
+    if (mode === "lassoFlag" && lassoFlagAnim) {
+      const lf = lassoFlagAnim;
+      const sx = player.x + player.w / 2 - cameraX;
+      const sy = player.y + 7;
+      const frac = lf.phase === 0 ? Math.min(1, lf.timer / 0.22) : 1;
+      const ex = sx + ((lf.flagTopX - cameraX) - sx) * frac;
+      const ey = sy + (lf.flagTopY - sy) * frac;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "rgba(251,191,36,0.6)";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.strokeStyle = "#fef9c3";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Golden lasso loop wrapped around the top orb
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 6.5, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -3708,6 +3953,35 @@ window.SuperDC = window.SuperDC || {};
       Sprites.drawBatplane(ctx, px, br.planeY, animTime);
     }
     drawParticles();
+    // Cinematic Castle Smash billowing smoke & rotating bouncing debris slabs
+    smokePuffs.forEach(function (s) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (s.life / s.maxLife) * 0.62);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x - cameraX, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    castleDebris.forEach(function (d) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, d.life / 0.45));
+      ctx.translate(d.x - cameraX, d.y);
+      ctx.rotate(d.rot);
+      ctx.fillStyle = d.color;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 0.7;
+      ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+      ctx.strokeRect(-d.w / 2, -d.h / 2, d.w, d.h);
+      ctx.restore();
+    });
+    if (impactFlash > 0) {
+      ctx.save();
+      ctx.globalAlpha = impactFlash * 0.75;
+      ctx.fillStyle = "#fffef5";
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.restore();
+    }
     // Comic speech bubbles for Wonder Woman's Lasso of Truth confessions!
     enemies.forEach(function (e) {
       if (e.state === "lassoed" && e.secret) {
