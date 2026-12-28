@@ -1106,6 +1106,55 @@ window.SuperDC = window.SuperDC || {};
     screenShake = 0.38;
   }
 
+  // Lasso of Truth private secrets confessed by enemies!
+  const ENEMY_SECRETS = {
+    goomba: [
+      "I like to eat mushroom pizza!",
+      "I secretly root for Superman!",
+      "I'm terrified of plumbers!",
+      "I only walk left to look busy!",
+      "My helmet is two sizes too big!"
+    ],
+    koopa: [
+      "I hide in my shell when I cry!",
+      "Lex never gave me dental!",
+      "I wax my shell every Tuesday!",
+      "I get motion sick when kicked!"
+    ],
+    piranha: [
+      "I'm actually a vegetarian!",
+      "I just want a little sunlight!",
+      "I'm allergic to Miracle-Gro!"
+    ],
+    boss: [
+      "I sleep with a nightlight on Apokolips!",
+      "My Anti-Life Equation has a typo!",
+      "I watch rom-coms in secret!"
+    ]
+  };
+  const secretCounters = { goomba: 0, koopa: 0, piranha: 0, boss: 0 };
+
+  function nextSecret(type) {
+    const pool = ENEMY_SECRETS[type] || ENEMY_SECRETS.goomba;
+    const idx = secretCounters[type] || 0;
+    secretCounters[type] = (idx + 1) % pool.length;
+    return pool[idx];
+  }
+
+  function lassoEnemy(e) {
+    if (e.state === "dead" || e.state === "flat" || e.state === "lassoed" || e.state === "dizzy") return;
+    e.state = "lassoed";
+    e.timer = 1.75;
+    e.spinAngle = 0;
+    e.lassoBaseY = e.y;
+    e.secret = nextSecret(e.type);
+    e.vx = 0;
+    e.vy = 0;
+    Audio.playSfx("truthSpin");
+    rumble(110, 0.35, 0.45);
+    spawnBurst(e.x + e.w / 2, e.y + e.h / 2, "#fde047", 10);
+  }
+
   // Hero special abilities (2× Enhanced with Flower / Solar Crest!)
   function triggerHeroSpecial() {
     if (player.specialCd > 0) return;
@@ -1164,13 +1213,16 @@ window.SuperDC = window.SuperDC || {};
       const lh = is2x ? 22 : 12;
 
       enemies.forEach(function (e) {
-        if (e.state === "dead") return;
+        if (e.state === "dead" || e.state === "flat" || e.state === "lassoed" || e.state === "dizzy") return;
         if (aabb(lx, ly, reach, lh, e.x, e.y, e.w, e.h)) {
-          defeatEnemy(e, player.facing * 95);
+          lassoEnemy(e);
         }
       });
       if (boss && !boss.falling && aabb(lx, ly, reach, lh, boss.x, boss.y, boss.w, boss.h)) {
         damageBoss(is2x ? 2 : 1);
+        boss.secret = nextSecret("boss");
+        boss.secretTimer = 2.0;
+        Audio.playSfx("truthSpin");
       }
 
       const x0 = Math.floor(lx / TILE_SIZE);
@@ -1888,6 +1940,7 @@ window.SuperDC = window.SuperDC || {};
     // Darkseid Boss AI (World 1-4)
     if (boss && !boss.falling) {
       if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+      if (boss.secretTimer > 0) boss.secretTimer = Math.max(0, boss.secretTimer - dt);
       if (boss.x > cameraX - 40 && boss.x < cameraX + VIEW_W + 90) {
         boss.x += boss.vx * dt;
         if (boss.x < boss.minX) { boss.x = boss.minX; boss.vx = Math.abs(boss.vx); }
@@ -2274,6 +2327,30 @@ window.SuperDC = window.SuperDC || {};
         return;
       }
 
+      if (e.state === "lassoed") {
+        e.timer -= dt;
+        e.spinAngle = (e.spinAngle || 0) + dt * 26;
+        // Pull spinning enemy smoothly toward Wonder Woman
+        const targetX = player.x + (e.x >= player.x ? 26 : -26);
+        e.x += (targetX - e.x) * Math.min(1, dt * 3.8);
+        e.y = (e.lassoBaseY !== undefined ? e.lassoBaseY : e.y) - 6 + Math.sin(animTime * 16) * 3;
+        if (e.timer <= 0) {
+          e.state = "dizzy";
+          e.timer = 1.0;
+          e.y = (e.lassoBaseY !== undefined ? e.lassoBaseY : e.y) + 2;
+          Audio.playSfx("dizzyFaint");
+          addScore(200, e.x + e.w / 2, e.y - 6, "TRUTH!");
+          spawnBurst(e.x + e.w / 2, e.y + e.h / 2, "#fde047", 8);
+        }
+        return;
+      }
+
+      if (e.state === "dizzy") {
+        e.timer -= dt;
+        e.spinAngle = (e.spinAngle || 0) + dt * 6;
+        return;
+      }
+
       e.vy = Math.min(MAX_FALL, e.vy + GRAVITY_FALL * 0.75 * dt);
       const oldVx = e.vx;
       const hitWall = moveEntityX(e, dt);
@@ -2324,7 +2401,77 @@ window.SuperDC = window.SuperDC || {};
           hitStop = 0.025;
           Audio.playSfx("stomp");
           spawnDust(e.x + e.w / 2, e.y + 4, 6);
-          if (e.type === "goomba") {
+          if (e.state === "lassoed") {
+        // Golden Lasso tether pulling spinning enemy toward Wonder Woman
+        if (player && player.heroId === "wonderwoman") {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.strokeStyle = "rgba(251,191,36,0.5)";
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(player.x + player.w / 2 - cameraX, player.y + 8);
+          ctx.lineTo(dx + e.w / 2, dy + e.h / 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#fef9c3";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+        }
+        // Fast horizontal spin visual
+        const spinScale = Math.cos(e.spinAngle || 0);
+        ctx.translate(dx + e.w / 2, dy + e.h / 2);
+        ctx.scale(Math.abs(spinScale) < 0.16 ? (spinScale >= 0 ? 0.16 : -0.16) : spinScale, 1);
+        const spr = e.type === "koopa" ? Sprites.tiles.koopa[f] : e.type === "piranha" ? Sprites.tiles.piranha[f] : Sprites.tiles.goomba[f];
+        ctx.drawImage(spr, -8, -e.h / 2 - 1, 16, e.type === "goomba" ? 16 : 24);
+        ctx.restore();
+
+        // Wrapped golden Lasso rings
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(dx + e.w / 2, dy + e.h * 0.42, 9, 2.5, 0.15, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(dx + e.w / 2, dy + e.h * 0.68, 8.5, 2.3, -0.15, 0, Math.PI * 2); ctx.stroke();
+        // Orbiting dizzy stars above head
+        for (let s = 0; s < 3; s++) {
+          const sa = animTime * 9 + (s * Math.PI * 2) / 3;
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(dx + e.w / 2 + Math.cos(sa) * 8, dy - 4 + Math.sin(sa) * 2.5, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (e.state === "dizzy") {
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, e.timer / 0.35));
+        ctx.translate(dx + e.w / 2, dy + e.h / 2 + 2);
+        ctx.rotate(Math.PI / 2);
+        const spr = e.type === "koopa" ? Sprites.tiles.koopa[0] : e.type === "piranha" ? Sprites.tiles.piranha[0] : Sprites.tiles.goomba[0];
+        ctx.drawImage(spr, -8, -e.h / 2, 16, e.type === "goomba" ? 16 : 24);
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.2, Math.min(1, e.timer / 0.35));
+        for (let s = 0; s < 3; s++) {
+          const sa = animTime * 7 + (s * Math.PI * 2) / 3;
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(dx + e.w / 2 + Math.cos(sa) * 8, dy - 5 + Math.sin(sa) * 2.2, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.font = "bold 6.5px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#0b0f1c";
+        ctx.lineWidth = 1.6;
+        ctx.strokeText("Zzz...", dx + e.w / 2, dy - 10);
+        ctx.fillText("Zzz...", dx + e.w / 2, dy - 10);
+        ctx.restore();
+        return;
+      }
+
+      if (e.type === "goomba") {
             e.state = "flat";
             e.timer = 0.45;
             addScore(100, e.x + 7, e.y);
@@ -2352,7 +2499,11 @@ window.SuperDC = window.SuperDC || {};
     });
 
     enemies = enemies.filter(function (e) {
-      return !(e.state === "dead" && e.timer <= 0) && !(e.state === "flat" && e.timer <= 0);
+      return (
+        !(e.state === "dead" && e.timer <= 0) &&
+        !(e.state === "flat" && e.timer <= 0) &&
+        !(e.state === "dizzy" && e.timer <= 0)
+      );
     });
   }
 
@@ -2453,7 +2604,8 @@ window.SuperDC = window.SuperDC || {};
             Audio.playSfx("breakBrick");
             pr.life = 0;
           } else {
-            spawnBurst(pr.x, pr.y, pr.type === "heat" ? "#ef4444" : "#4ade80", 7);
+            const heatCol = (player && player.heroId === "superman") ? "#4ade80" : "#ef4444";
+            spawnBurst(pr.x, pr.y, pr.type === "heat" ? heatCol : "#4ade80", 7);
             pr.life = 0;
           }
         }
@@ -3059,6 +3211,76 @@ window.SuperDC = window.SuperDC || {};
         return;
       }
 
+      if (e.state === "lassoed") {
+        // Golden Lasso tether pulling spinning enemy toward Wonder Woman
+        if (player && player.heroId === "wonderwoman") {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.strokeStyle = "rgba(251,191,36,0.5)";
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(player.x + player.w / 2 - cameraX, player.y + 8);
+          ctx.lineTo(dx + e.w / 2, dy + e.h / 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#fef9c3";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+        }
+        // Fast horizontal spin visual
+        const spinScale = Math.cos(e.spinAngle || 0);
+        ctx.translate(dx + e.w / 2, dy + e.h / 2);
+        ctx.scale(Math.abs(spinScale) < 0.16 ? (spinScale >= 0 ? 0.16 : -0.16) : spinScale, 1);
+        const spr = e.type === "koopa" ? Sprites.tiles.koopa[f] : e.type === "piranha" ? Sprites.tiles.piranha[f] : Sprites.tiles.goomba[f];
+        ctx.drawImage(spr, -8, -e.h / 2 - 1, 16, e.type === "goomba" ? 16 : 24);
+        ctx.restore();
+
+        // Wrapped golden Lasso rings
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(dx + e.w / 2, dy + e.h * 0.42, 9, 2.5, 0.15, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(dx + e.w / 2, dy + e.h * 0.68, 8.5, 2.3, -0.15, 0, Math.PI * 2); ctx.stroke();
+        // Orbiting dizzy stars above head
+        for (let s = 0; s < 3; s++) {
+          const sa = animTime * 9 + (s * Math.PI * 2) / 3;
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(dx + e.w / 2 + Math.cos(sa) * 8, dy - 4 + Math.sin(sa) * 2.5, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (e.state === "dizzy") {
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, e.timer / 0.35));
+        ctx.translate(dx + e.w / 2, dy + e.h / 2 + 2);
+        ctx.rotate(Math.PI / 2);
+        const spr = e.type === "koopa" ? Sprites.tiles.koopa[0] : e.type === "piranha" ? Sprites.tiles.piranha[0] : Sprites.tiles.goomba[0];
+        ctx.drawImage(spr, -8, -e.h / 2, 16, e.type === "goomba" ? 16 : 24);
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.2, Math.min(1, e.timer / 0.35));
+        for (let s = 0; s < 3; s++) {
+          const sa = animTime * 7 + (s * Math.PI * 2) / 3;
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(dx + e.w / 2 + Math.cos(sa) * 8, dy - 5 + Math.sin(sa) * 2.2, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.font = "bold 6.5px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#0b0f1c";
+        ctx.lineWidth = 1.6;
+        ctx.strokeText("Zzz...", dx + e.w / 2, dy - 10);
+        ctx.fillText("Zzz...", dx + e.w / 2, dy - 10);
+        ctx.restore();
+        return;
+      }
+
       if (e.type === "goomba") {
         const spr = e.state === "flat" ? Sprites.tiles.goomba_flat : Sprites.tiles.goomba[f];
         ctx.drawImage(spr, dx - 1, dy - 1.5, 16, 16);
@@ -3098,13 +3320,14 @@ window.SuperDC = window.SuperDC || {};
       const dx = pr.x - cameraX;
       const dy = pr.y;
       if (pr.type === "heat") {
+        const isSup = player && player.heroId === "superman";
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = "rgba(239,68,68,0.65)";
+        ctx.fillStyle = isSup ? "rgba(34,197,94,0.65)" : "rgba(239,68,68,0.65)";
         ctx.fillRect(dx - 3, dy - 2.5, pr.w + 6, pr.h + 5);
-        ctx.fillStyle = "#ef4444";
+        ctx.fillStyle = isSup ? "#22c55e" : "#ef4444";
         ctx.fillRect(dx, dy, pr.w, pr.h);
-        ctx.fillStyle = "#fffef0";
+        ctx.fillStyle = isSup ? "#dcfce7" : "#fffef0";
         ctx.fillRect(dx + 1, dy + 1, pr.w - 2, pr.h - 2);
         ctx.restore();
       } else if (pr.type === "batarang") {
@@ -3130,7 +3353,7 @@ window.SuperDC = window.SuperDC || {};
         ctx.beginPath(); ctx.arc(dx + pr.w / 2, dy + pr.h / 2, rad, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       } else if (pr.type === "omegaFire") {
-        Sprites.drawFireball(ctx, dx + pr.w / 2, dy + pr.h / 2, 6, animTime);
+        Sprites.drawFireball(ctx, dx + pr.w / 2, dy + pr.h / 2, 6, animTime, !!(player && player.heroId === "superman"));
       }
     });
 
@@ -3163,10 +3386,11 @@ window.SuperDC = window.SuperDC || {};
       const ey = player.y + (player.power > 0 ? 5.5 : 4.5);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
+      const isSup = player.heroId === "superman";
       const eg = ctx.createRadialGradient(ex, ey, 0.5, ex, ey, 9);
       eg.addColorStop(0, "#ffffff");
-      eg.addColorStop(0.4, "#ef4444");
-      eg.addColorStop(1, "rgba(239,68,68,0)");
+      eg.addColorStop(0.4, isSup ? "#22c55e" : "#ef4444");
+      eg.addColorStop(1, isSup ? "rgba(34,197,94,0)" : "rgba(239,68,68,0)");
       ctx.fillStyle = eg;
       ctx.beginPath(); ctx.arc(ex, ey, 9, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
@@ -3263,6 +3487,75 @@ window.SuperDC = window.SuperDC || {};
     });
   }
 
+  function drawSpeechBubble(targetX, targetY, text) {
+    if (!text) return;
+    ctx.save();
+    ctx.font = "800 6.5px system-ui, sans-serif";
+    // Word wrap into short crisp comic lines
+    const maxLineW = 84;
+    const words = text.split(" ");
+    const lines = [];
+    let cur = "";
+    for (let i = 0; i < words.length; i++) {
+      const test = cur ? cur + " " + words[i] : words[i];
+      if (ctx.measureText(test).width > maxLineW && cur) {
+        lines.push(cur);
+        cur = words[i];
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+
+    let bw = 0;
+    lines.forEach(function (ln) {
+      bw = Math.max(bw, ctx.measureText(ln).width);
+    });
+    const padX = 6;
+    const padY = 4;
+    const lineH = 8.2;
+    const w = bw + padX * 2;
+    const h = lines.length * lineH + padY * 2;
+    let bx = clamp(targetX - w / 2, 8, VIEW_W - w - 8);
+    let by = clamp(targetY - h - 10, 40, VIEW_H - h - 10);
+
+    // Golden truth halo behind speech bubble
+    ctx.shadowColor = "rgba(250, 204, 21, 0.75)";
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = "#fffef5";
+    ctx.strokeStyle = "#0b0f1c";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, w, h, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+
+    // Pointer tail toward speaker
+    const tailX = clamp(targetX, bx + 7, bx + w - 7);
+    ctx.fillStyle = "#fffef5";
+    ctx.beginPath();
+    ctx.moveTo(tailX - 3, by + h - 0.5);
+    ctx.lineTo(tailX + 3, by + h - 0.5);
+    ctx.lineTo(clamp(targetX, bx + 5, bx + w - 5), by + h + 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#0b0f1c";
+    ctx.beginPath();
+    ctx.moveTo(tailX - 3, by + h);
+    ctx.lineTo(clamp(targetX, bx + 5, bx + w - 5), by + h + 5);
+    ctx.lineTo(tailX + 3, by + h);
+    ctx.stroke();
+
+    ctx.fillStyle = "#0b0f1c";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    lines.forEach(function (ln, idx) {
+      ctx.fillText(ln, bx + w / 2, by + padY + idx * lineH);
+    });
+    ctx.restore();
+  }
+
   function drawVignette() {
     const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.34, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.68);
     vg.addColorStop(0, "rgba(0,0,0,0)");
@@ -3281,46 +3574,6 @@ window.SuperDC = window.SuperDC || {};
       ctx.translate((Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 3.5);
     }
     drawBackground();
-    if (mode === "bossClear" && bossClearState) {
-      const bc = bossClearState;
-      bc.timer += dt;
-      bc.collapseTick += dt;
-      if (bc.collapseCol >= 131 && bc.collapseTick > 0.05) {
-        bc.collapseTick = 0;
-        if (getTile(bc.collapseCol, 11) === T.BRIDGE) {
-          setTile(bc.collapseCol, 11, T.EMPTY);
-          spawnBrickDebris(bc.collapseCol, 11);
-          Audio.playSfx("bridgeCollapse");
-        }
-        bc.collapseCol--;
-      }
-      if (boss) {
-        boss.vy += 420 * dt;
-        boss.y += boss.vy * dt;
-        if (boss.y > 14 * TILE_SIZE) {
-          spawnBurst(boss.x + boss.w / 2, 13 * TILE_SIZE, "#f97316", 10);
-        }
-      }
-      if (Math.random() < 0.25) {
-        fireworks.push({
-          x: cameraX + 120 + Math.random() * 200,
-          y: 35 + Math.random() * 75,
-          color: ["#fde047", "#ef4444", "#38bdf8", "#4ade80"][Math.floor(Math.random() * 4)],
-          r: 2,
-          maxR: 22 + Math.random() * 18
-        });
-      }
-      if (bc.timer > 2.2) {
-        Audio.playSfx("stageClear");
-        finishStageClear();
-      }
-      updateParticles(dt);
-      updateFireworks(dt);
-      updatePopups(dt);
-      updateHud();
-      return;
-    }
-
     if (mode === "pipe") {
       // Draw hero behind pipe tiles so sinking/emerging looks authentic
       drawPlayer();
@@ -3331,16 +3584,17 @@ window.SuperDC = window.SuperDC || {};
     drawPlatforms();
     drawPowerups();
     drawEnemies();
-    // Draw rotating Firebars (World 1-4)
+    // Draw rotating Firebars (World 1-4 — Kryptonite green when Superman is active!)
+    const isSupFire = !!(player && player.heroId === "superman");
     firebars.forEach(function (fb) {
       const cx = fb.x - cameraX;
       const cy = fb.y;
-      ctx.fillStyle = "#fde047";
+      ctx.fillStyle = isSupFire ? "#86efac" : "#fde047";
       ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
       for (let i = 1; i <= fb.len; i++) {
         const fx = cx + Math.cos(fb.angle) * (i * 8);
         const fy = cy + Math.sin(fb.angle) * (i * 8);
-        Sprites.drawFireball(ctx, fx, fy, 4, animTime + i * 0.4);
+        Sprites.drawFireball(ctx, fx, fy, 4, animTime + i * 0.4, isSupFire);
       }
     });
     // Draw Darkseid boss (World 1-4)
@@ -3398,6 +3652,15 @@ window.SuperDC = window.SuperDC || {};
       Sprites.drawBatplane(ctx, px, br.planeY, animTime);
     }
     drawParticles();
+    // Comic speech bubbles for Wonder Woman's Lasso of Truth confessions!
+    enemies.forEach(function (e) {
+      if (e.state === "lassoed" && e.secret) {
+        drawSpeechBubble(e.x + e.w / 2 - cameraX, e.y - 4, e.secret);
+      }
+    });
+    if (boss && boss.secretTimer > 0 && boss.secret) {
+      drawSpeechBubble(boss.x + boss.w / 2 - cameraX, boss.y - 16, boss.secret);
+    }
     drawVignette();
     ctx.restore();
   }

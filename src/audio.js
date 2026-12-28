@@ -304,6 +304,16 @@ window.SuperDC = window.SuperDC || {};
         noise(0.12, 0.09, 1000, 0);
         tone(150, 60, 0.1, "square", 0.07, 0);
         break;
+      case "truthSpin":
+        [523, 659, 784, 1046, 1318].forEach((f, idx) => {
+          tone(f, f * 1.04, 0.09, "triangle", 0.075, idx * 0.055);
+        });
+        break;
+      case "dizzyFaint":
+        tone(660, 440, 0.12, "sine", 0.07, 0);
+        tone(480, 320, 0.14, "sine", 0.07, 0.11);
+        tone(340, 170, 0.24, "triangle", 0.075, 0.22);
+        break;
       default:
         break;
     }

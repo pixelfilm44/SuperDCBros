@@ -1303,11 +1303,11 @@ window.SuperDC = window.SuperDC || {};
       // Forehead curl
       g.strokeStyle = "#111827"; g.lineWidth = 1.0;
       g.beginPath(); g.arc(2.5, -2.5, 1.1, -0.5, Math.PI * 1.1); g.stroke();
-      // Eyes (blazing crimson during Heat Vision)
-      g.fillStyle = heat ? "#ef4444" : "#0f172a";
+      // Eyes (blazing Kryptonite green during Heat Vision!)
+      g.fillStyle = heat ? "#22c55e" : "#0f172a";
       g.fillRect(1.4, -1.2, 1.8, 1.7);
       if (heat) {
-        g.fillStyle = "#fef08a";
+        g.fillStyle = "#dcfce7";
         g.fillRect(1.7, -0.9, 1.0, 1.0);
       }
     } else if (heroId === "wonderwoman") {
@@ -1743,16 +1743,23 @@ window.SuperDC = window.SuperDC || {};
     }
   }
 
-  function drawFireball(ctx, x, y, r, animTime) {
+  function drawFireball(ctx, x, y, r, animTime, isGreen) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const pulse = 1 + Math.sin(animTime * 22 + x) * 0.14;
     const rad = r * pulse;
     const fg = ctx.createRadialGradient(x, y, rad * 0.15, x, y, rad * 1.9);
-    fg.addColorStop(0, "#ffffff");
-    fg.addColorStop(0.32, "#fef08a");
-    fg.addColorStop(0.62, "#f97316");
-    fg.addColorStop(1, "rgba(220,38,38,0)");
+    if (isGreen) {
+      fg.addColorStop(0, "#ffffff");
+      fg.addColorStop(0.32, "#bbf7d0");
+      fg.addColorStop(0.62, "#22c55e");
+      fg.addColorStop(1, "rgba(21,128,61,0)");
+    } else {
+      fg.addColorStop(0, "#ffffff");
+      fg.addColorStop(0.32, "#fef08a");
+      fg.addColorStop(0.62, "#f97316");
+      fg.addColorStop(1, "rgba(220,38,38,0)");
+    }
     ctx.fillStyle = fg;
     ctx.beginPath();
     ctx.arc(x, y, rad * 1.9, 0, Math.PI * 2);
