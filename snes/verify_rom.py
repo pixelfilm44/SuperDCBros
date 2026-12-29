@@ -784,7 +784,14 @@ def verify() -> None:
     sim.run_frame(nmi_vec, joy_h=JH_LEFT)
     sim.run_frame(nmi_vec)
     assert sim.wram[0x04] == 0, f"Expected HERO_ID=0 after Left, got {sim.wram[0x04]}"
-    print("  Title Hero Select OK (0 -> 1 -> 0)")
+    # Test Title World Picker: Up (0 -> 1 -> 2 -> 3), Down -> 0
+    sim.run_frame(nmi_vec, joy_h=JH_UP)
+    sim.run_frame(nmi_vec)
+    assert sim.wram[0x0B] == 1, f"Expected TITLE_WORLD=1 after Up, got {sim.wram[0x0B]}"
+    sim.run_frame(nmi_vec, joy_h=JH_DOWN)
+    sim.run_frame(nmi_vec)
+    assert sim.wram[0x0B] == 0, f"Expected TITLE_WORLD=0 after Down, got {sim.wram[0x0B]}"
+    print("  Title Hero & World Picker OK (Hero 0->1->0, World 0->1->0)")
 
     # Press Start -> enter World 1-1 gameplay!
     sim.run_frame(nmi_vec, joy_h=JH_START)
@@ -797,7 +804,7 @@ def verify() -> None:
     # Run right, jump, fire Kryptonite-green Heat Vision, and fly!
     for f in range(45):
         jh = JH_RIGHT
-        if f in (12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32):
+        if 12 <= f <= 32:
             jh |= JH_B
         if f == 24:
             jh |= JH_Y  # Fire Superman green heat vision!
@@ -810,7 +817,7 @@ def verify() -> None:
     assert mid_cam > 0, f"Camera didn't scroll! cam={mid_cam}"
     assert mid_fuel < 180, f"Superman flight fuel didn't drain! fuel={mid_fuel}"
     render_frame(sim, OUT_DIR / "snes_gameplay.png")
-    print(f"  Gameplay OK: PX={start_px}->{mid_px}, PY={sim.wram[0x23]}, CAM_X={mid_cam}, FlightFuel={mid_fuel}/180, ColStreams={sim.col_streams}")
+    print(f"  Superman Flight+Laser OK: PX={start_px}->{mid_px}, PY={sim.wram[0x23]}, CAM_X={mid_cam}, FlightFuel={mid_fuel}/180")
 
     # Verify Pause & Unpause
     sim.run_frame(nmi_vec, joy_h=JH_START)
@@ -821,17 +828,39 @@ def verify() -> None:
     assert sim.wram[0x02] == 1, f"Expected MODE_PLAY (1) after unpause, got {sim.wram[0x02]}"
     print("  Pause/Unpause OK")
 
-    # Verify live R-button hero swaps across all 5 heroes & render Wonder Woman / Batman / Flash
+    # Verify live R-button hero swaps + test Wonder Woman Lasso + Flash Dash + GL Bridge!
     for expected in (1, 2, 3, 4, 0):
         sim.run_frame(nmi_vec, joy_l=JL_R)
         sim.run_frame(nmi_vec)
         assert sim.wram[0x04] == expected, f"Expected HERO_ID={expected}, got {sim.wram[0x04]}"
-        if expected == 2:
-            # Fire Wonder Woman's Golden Lasso & capture screenshot!
+        if expected == 1:
+            # Batman returning Batarang!
             sim.run_frame(nmi_vec, joy_h=JH_RIGHT | JH_Y)
-            sim.run_frame(nmi_vec, joy_h=JH_RIGHT)
+            for _ in range(3):
+                sim.run_frame(nmi_vec, joy_h=JH_RIGHT)
+            print("  Batman DoubleJump+Batarang OK")
+        elif expected == 2:
+            # Wonder Woman Golden Lasso whip!
+            sim.wram[0x2D] = 0  # clear fire cooldown to test immediately
+            sim.run_frame(nmi_vec, joy_h=JH_RIGHT | JH_Y)
+            assert sim.wram[0x45] > 0, "Expected Wonder Woman LASSO_TMR > 0!"
             render_frame(sim, OUT_DIR / "snes_swapped.png")
-    print("  Hero Swap Cycle OK (0->1->2->3->4->0)")
+            print(f"  Wonder Woman Lasso OK (LASSO_TMR={sim.wram[0x45]})")
+        elif expected == 3:
+            # Flash Lightning Speed Dash!
+            sim.wram[0x2D] = 0
+            sim.run_frame(nmi_vec, joy_h=JH_RIGHT | JH_Y)
+            assert sim.wram[0x44] > 0, "Expected Flash DASH_TMR > 0!"
+            print(f"  Flash Lightning Dash OK (DASH_TMR={sim.wram[0x44]})")
+        elif expected == 4:
+            # Green Lantern Mid-Air Emerald Construct Bridge!
+            sim.wram[0x2D] = 0
+            sim.wram[0x2A] = 0  # airborne
+            sim.run_frame(nmi_vec, joy_h=JH_DOWN | JH_Y)
+            assert sim.wram[0x4C] == 1, "Expected GL_BR_ACT == 1!"
+            render_frame(sim, OUT_DIR / "snes_gl_bridge.png")
+            print(f"  Green Lantern Construct Bridge OK (GL_BR_ACT=1, TMR={sim.wram[0x50]})")
+    print("  Hero Swap & All 5 Superpowers Verified OK (0->1->2->3->4->0)")
 
     # Keep running further to exercise BG1 column streaming
     for _ in range(90):

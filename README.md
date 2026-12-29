@@ -24,8 +24,8 @@ A responsive HD HTML5 Canvas platformer putting the Justice League into a classi
 
 Zero build step — open `index.html` directly or serve statically with any web server.
 
-## SNES ROM Edition (16-Bit Downgrade)
-A bootable **256 KB SNES LoROM** version with authentic downgraded `256×224` Mode 1 4bpp/2bpp pixel art, 15-bit BGR555 palettes, all 5 Justice League heroes, and Worlds `1-1`, `1-2`, and `1-4` (including Darkseid!) is available in [`snes/SuperDCBros.sfc`](snes/SuperDCBros.sfc).
+## SNES ROM Edition (16-Bit Downgrade — Full Superpowers)
+A bootable **256 KB SNES LoROM** version with authentic downgraded `256×224` Mode 1 4bpp/2bpp pixel art, 15-bit BGR555 palettes, all 5 Justice League heroes with their **full original superpowers & Reel Parody gags** (Superman 360° flight + 4s cooldown + green Heat Vision/Omega Beams + brick bulldoze + Castle Smash, Batman Double Jump + returning Batarang + Batplane rescue, Wonder Woman High Leap + secret-confession Lasso + flagpole grab + shockwave, Flash Lightning Dash + afterimages, Green Lantern Ring Blast + pipe flattening + mid-air Construct Bridge + Tractor Beam), **Worlds `1-1`–`1-4`** (including `1-3` moving sky lifts & Darkseid), **secret warp pipe coin vaults**, and a **Title Screen World Picker** is available in [`snes/SuperDCBros.sfc`](snes/SuperDCBros.sfc).
 
 See [`snes/README.md`](snes/README.md) for emulator setup (Snes9x, bsnes, Mesen, OpenEmu, RetroArch, FXPAK Pro), controller bindings, and build/verification commands (`python3 snes/build_rom.py`, `python3 snes/verify_rom.py`).
 

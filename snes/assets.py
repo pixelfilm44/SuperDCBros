@@ -1033,7 +1033,46 @@ def build_bg_chr_and_metatiles() -> Tuple[bytes, bytes, bytes]:
     metatiles[10] = (tm(t_pb_l, 4), tm(t_pb_m, 4), tm(t_pb_l, 4), tm(t_pb_m, 4))  # Pipe Body-L
     metatiles[11] = (tm(t_pb_m, 4), tm(t_pb_r, 4), tm(t_pb_m, 4), tm(t_pb_r, 4))  # Pipe Body-R
 
-    # Re-encode bg_chr after adding t_pt_m and t_pb_m
+    # 25: Flattened Pipe (squashed emerald pancake by Green Lantern!) — Pal 4
+    t_pipe_flat = add_tile(parse_art([
+        "00000000",
+        "00000000",
+        "00000000",
+        "11111111",
+        "55444433",
+        "44333322",
+        "33222222",
+        "11111111",
+    ], {"0": 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5}, 8, 8))
+    metatiles.append((tm(t_air, 4), tm(t_air, 4), tm(t_pipe_flat, 4), tm(t_pipe_flat, 4)))  # 25
+
+    # 26: Sunset Sky Platform (World 1-3 golden-amber bridge block) — Pal 3
+    t_sky_plat = add_tile(parse_art([
+        "11111111",
+        "55444444",
+        "44333333",
+        "33222222",
+        "11111111",
+        "00110011",
+        "00000000",
+        "00000000",
+    ], {"0": 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5}, 8, 8))
+    metatiles.append((tm(t_sky_plat, 3), tm(t_sky_plat, 3), tm(t_air, 3), tm(t_air, 3)))  # 26
+
+    # 27: Smashed Castle Rubble (Superman Castle Smash ruins!) — Pal 3
+    t_rubble = add_tile(parse_art([
+        "00000000",
+        "00161000",
+        "01787100",
+        "17898710",
+        "16787611",
+        "16676681",
+        "16666761",
+        "11111111",
+    ], {"0": 0, "1": 1, "6": 6, "7": 7, "8": 8, "9": 9}, 8, 8))
+    metatiles.append((tm(t_air, 3), tm(t_rubble, 3), tm(t_rubble, 3), tm(t_rubble, 3)))  # 27
+
+    # Re-encode bg_chr after adding all new tiles
     bg_chr = bytearray()
     for t in tiles:
         bg_chr.extend(encode_4bpp_tile(t))
@@ -1715,6 +1754,124 @@ def build_obj_chr() -> bytes:
         "........",
     ], {".": 0, "Y": 2, "y": 3, "W": 9})
 
+    # --- Extra Superpower 16x16 Sprites ($62, $64, $66, $68) ---
+    # $62: Batplane (Pal 1)
+    place_16x16(0x62, [
+        "................",
+        "................",
+        ".....KKKK.......",
+        "....KCCcCK......",
+        "...KCCWWcCK.....",
+        ".KKKKKKKKKKKKK..",
+        "KCCCCCCCCCcCYYK.",
+        "KddCCCCCCcCCYYKK",
+        ".KKKKKKKKKKKKKK.",
+        "....KCK..KCK....",
+        ".....KK..KK.....",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ], bm_map)
+
+    # $64: Green Lantern Emerald Construct Bridge (Pal 4)
+    place_16x16(0x64, [
+        "KKKKKKKKKKKKKKKK",
+        "KCCCCCCCCCCCCCCK",
+        "KLLLLLLLLLLLLLLK",
+        "KggggggggggggggK",
+        "KGGGGGGGGGGGGGGK",
+        "KKKKKKKKKKKKKKKK",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ], gl_map)
+
+    # $66: Moving Sky Lift Platform (Pal 6)
+    place_16x16(0x66, [
+        "KKKKKKKKKKKKKKKK",
+        "KyyyyyyyyyyyyyyK",
+        "KYYYYYYYYYYYYYYK",
+        "KddddddddddddddK",
+        "KKKKKKKKKKKKKKKK",
+        "..K..K....K..K..",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ], it_map)
+
+    # $68: Castle Smash Debris Stone Chunk (Pal 7)
+    place_16x16(0x68, [
+        "................",
+        "....KKKKKKKK....",
+        "...KssllllssK...",
+        "..KssSSSSSSssK..",
+        "..KSSSSSSSSSSK..",
+        "..KsSSDDDDSSsK..",
+        "..KSSDDDDDDSSK..",
+        "...KDDDDDDDDK...",
+        "....KKKKKKKK....",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ], {**ds_map, "D": 13})
+
+    # --- Extra 8x8 FX Sprites ($87..$89) ---
+    # $87: Dizzy Star (Pal 6)
+    place_8x8(0x87, [
+        "...Y....",
+        "...y....",
+        ".YyyYW..",
+        "YYWWyYY.",
+        ".YyyYW..",
+        "...y....",
+        "...Y....",
+        "........",
+    ], {".": 0, "Y": 2, "y": 3, "W": 9})
+
+    # $88: Batplane Grappling Rope Segment (Pal 1)
+    place_8x8(0x88, [
+        "...KG...",
+        "...KG...",
+        "...KG...",
+        "...KG...",
+        "...KG...",
+        "...KG...",
+        "...KG...",
+        "...KG...",
+    ], {".": 0, "K": 1, "G": 5})
+
+    # $89: Wonder Woman Golden Shockwave Spark (Pal 2)
+    place_8x8(0x89, [
+        "..yYYy..",
+        ".YWWWWY.",
+        "yWYYYYWy",
+        "YWY..YWY",
+        "YWY..YWY",
+        "yWYYYYWy",
+        ".YWWWWY.",
+        "..yYYy..",
+    ], {".": 0, "Y": 7, "y": 8, "W": 11})
+
     # Encode full 256-tile sheet (8192 bytes)
     empty = [[0] * 8 for _ in range(8)]
     out = bytearray()
@@ -1952,6 +2109,59 @@ def build_world_1_4() -> Tuple[bytes, bytes, int]:
     return _pack_grid(g), _pack_enemies(enemies), sky_color
 
 
+def build_world_1_3() -> Tuple[bytes, bytes, int]:
+    """World 1-3: Golden-Hour Sunset Sky-Bridges (with moving sky lifts!)."""
+    g = _new_grid()
+    _fill(g, 0, 14, 12, 13, 1)
+    _fill(g, 18, 28, 9, 9, 26)
+    _fill(g, 20, 26, 7, 7, 17)
+    _fill(g, 33, 42, 7, 7, 26)
+    g[7][37] = 5  # ? Flower Block!
+    _fill(g, 48, 57, 10, 10, 26)
+    _fill(g, 50, 55, 8, 8, 17)
+    _fill(g, 64, 72, 8, 8, 26)
+    g[5][68] = 4
+    _fill(g, 80, 127, 12, 13, 1)
+
+    for step in range(4):
+        _fill(g, 86 + step, 89, 11 - step, 11, 7)
+    _fill(g, 96, 96, 4, 11, 12)
+    g[3][96] = 13
+    _castle(g, 101, 12)
+
+    enemies = [
+        (22, 8, 1),
+        (36, 6, 2),
+        (52, 9, 1),
+        (67, 7, 2),
+        (84, 11, 1),
+        (0, 0, 0),
+        (0, 0, 0),
+        (0, 0, 0),
+    ]
+    sky_color = rgb_to_bgr555(224, 112, 56)  # Golden-Hour Sunset!
+    return _pack_grid(g), _pack_enemies(enemies), sky_color
+
+
+def build_world_bonus() -> Tuple[bytes, bytes, int]:
+    """Secret Underground Coin Vault (entered by Ducking on Warp Pipe!)."""
+    g = _new_grid()
+    _fill(g, 0, 24, 2, 2, 19)
+    _fill(g, 0, 24, 12, 13, 18)
+    _fill(g, 0, 0, 3, 11, 19)
+    _fill(g, 24, 24, 3, 11, 19)
+    # 3 glittering rows of coins + Flower powerup block!
+    _fill(g, 4, 14, 6, 6, 17)
+    _fill(g, 4, 14, 8, 8, 17)
+    _fill(g, 6, 12, 10, 10, 17)
+    g[4][9] = 5
+    # Return exit warp pipe at x=17..18
+    _pipe(g, 17, 2)
+    enemies: List[Tuple[int, int, int]] = []
+    sky_color = rgb_to_bgr555(16, 24, 48)
+    return _pack_grid(g), _pack_enemies(enemies), sky_color
+
+
 def build_all_assets() -> Dict[str, bytes]:
     cgram = build_cgram()
     bg_chr, metatiles, bg2_tm = build_bg_chr_and_metatiles()
@@ -1960,9 +2170,11 @@ def build_all_assets() -> Dict[str, bytes]:
 
     w1_grid, w1_en, w1_sky = build_world_1_1()
     w2_grid, w2_en, w2_sky = build_world_1_2()
-    w3_grid, w3_en, w3_sky = build_world_1_4()
+    w3_grid, w3_en, w3_sky = build_world_1_3()
+    w4_grid, w4_en, w4_sky = build_world_1_4()
+    wb_grid, wb_en, wb_sky = build_world_bonus()
 
-    world_skies = struct.pack("<3H", w1_sky, w2_sky, w3_sky)
+    world_skies = struct.pack("<5H", w1_sky, w2_sky, w3_sky, w4_sky, wb_sky)
 
     return {
         "cgram": cgram,
@@ -1977,5 +2189,9 @@ def build_all_assets() -> Dict[str, bytes]:
         "world2_en": w2_en,
         "world3_grid": w3_grid,
         "world3_en": w3_en,
+        "world4_grid": w4_grid,
+        "world4_en": w4_en,
+        "worldb_grid": wb_grid,
+        "worldb_en": wb_en,
         "world_skies": world_skies,
     }
