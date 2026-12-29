@@ -1,2 +1,4 @@
 .DS_Store
 *.log
+snes/__pycache__/
+n64/build/

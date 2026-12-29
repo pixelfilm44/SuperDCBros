@@ -28,3 +28,8 @@ Zero build step — open `index.html` directly or serve statically with any web 
 A bootable **256 KB SNES LoROM** version with authentic downgraded `256×224` Mode 1 4bpp/2bpp pixel art, 15-bit BGR555 palettes, all 5 Justice League heroes, and Worlds `1-1`, `1-2`, and `1-4` (including Darkseid!) is available in [`snes/SuperDCBros.sfc`](snes/SuperDCBros.sfc).
 
 See [`snes/README.md`](snes/README.md) for emulator setup (Snes9x, bsnes, Mesen, OpenEmu, RetroArch, FXPAK Pro), controller bindings, and build/verification commands (`python3 snes/build_rom.py`, `python3 snes/verify_rom.py`).
+
+## Nintendo 64 ROM Edition (`SuperDCBros64.z64`)
+A real bare-metal **2 MB N64 `.z64` ROM** (C99 + MIPS III R4300i, `320×240` RGBA5551 2.5D renderer, non-blocking AI SFX) preserving **all 4 worlds (`1-1`–`1-4`) + secret bonus vaults**, **all 5 Justice League heroes**, their full **superpowers** (including Superman's flight timer + 4s cooldown + green firebars/lasers, Wonder Woman's secret-confession lasso & flagpole grab, Batman's Batplane rescue, Flash dash, and Green Lantern construct bridge + pipe flattening + tractor beam), and **Reel Parody Mode** is available in [`n64/SuperDCBros64.z64`](n64/SuperDCBros64.z64).
+
+See [`n64/README.md`](n64/README.md) for controls and build instructions (`python3 n64/make_rom.py`).
