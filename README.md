@@ -23,3 +23,8 @@ A responsive HD HTML5 Canvas platformer putting the Justice League into a classi
 - **1-4:** Volcanic Lava Fortress with rotating firebars, **Darkseid** boss bridge & golden axe
 
 Zero build step — open `index.html` directly or serve statically with any web server.
+
+## SNES ROM Edition (16-Bit Downgrade)
+A bootable **256 KB SNES LoROM** version with authentic downgraded `256×224` Mode 1 4bpp/2bpp pixel art, 15-bit BGR555 palettes, all 5 Justice League heroes, and Worlds `1-1`, `1-2`, and `1-4` (including Darkseid!) is available in [`snes/SuperDCBros.sfc`](snes/SuperDCBros.sfc).
+
+See [`snes/README.md`](snes/README.md) for emulator setup (Snes9x, bsnes, Mesen, OpenEmu, RetroArch, FXPAK Pro), controller bindings, and build/verification commands (`python3 snes/build_rom.py`, `python3 snes/verify_rom.py`).
